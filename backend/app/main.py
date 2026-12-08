@@ -34,6 +34,23 @@ def overview() -> dict[str, object]:
     return store.overview()
 
 
+@app.get("/api/migrations/installations")
+def installation_migration_view() -> dict[str, object]:
+    """迁移视图：存量部署编号 → 安装期引用。
+
+    与旧端已办理的安装期确认并列展示；旧受理号在新视图可读、可用来办理旧应变，
+    但不冒充分配给新安装期，新安装期的位移读数走它自己的确认号。
+    """
+    installs, unattached = store.installations()
+    return {
+        "items": installs,
+        "total": len(installs),
+        "unattached_samples": unattached,
+        "note": "传感器编号仅标识设备；每轮安装以 install_code 独立期次与归属，"
+                "历史采集单只认安装引用，不用当前地址反推。",
+    }
+
+
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。
 for module in ROUTERS:

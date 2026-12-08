@@ -60,6 +60,42 @@ def _find_sensor_id(sensor_no: str) -> int:
     return -1
 
 
+def _install_for(entry: dict[str, Any], fallback_sensor_no: str) -> dict | None:
+    """优先按监测行自带的安装引用找安装期；没有引用才退回编号。
+
+    编号只用于定位设备档案，绝不拿当前安装位置去推断历史归属。
+    """
+    install_code = str(entry.get("安装引用") or entry.get("install_code") or "")
+    if install_code:
+        installed = store.install_view(install_code, include_unbound=False)
+        if installed:
+            return installed
+    sensor_no = entry.get("传感器编号") or fallback_sensor_no
+    if not sensor_no:
+        return None
+    installs, _ = store.installations()
+    for row in installs:
+        if row["sensor_no"] == sensor_no and row.get("install_end") is None:
+            return row
+    return None
+
+
+def _sensor_ref(module: str, entry: dict[str, Any], ref_type: str):
+    """监测行 → 传感器部署：引用目标按安装期区分，ref_type 保持原链路名。
+
+    同一传感器编号可能有两轮安装；引用记录里把安装带入 ref_type，
+    跨模块面板能看出这条数据属于哪一轮，而不是只看到一个设备编号。
+    """
+    install = _install_for(entry, entry.get("传感器编号", ""))
+    sid = -1
+    if install is not None:
+        sid = int(install["sensor_id"] or 0) or _find_sensor_id(install["sensor_no"])
+    else:
+        sid = _find_sensor_id(entry.get("传感器编号", ""))
+    if sid > 0:
+        store.add_cross_ref(module, entry["id"], "sensor_deploy", sid, ref_type)
+
+
 def _find_defect_id(defect_no: str) -> int:
     for row in store.rows("defect_record"):
         if row.get("病害编号") == defect_no:
@@ -68,37 +104,29 @@ def _find_defect_id(defect_no: str) -> int:
 
 
 def on_strain_checked(entry: dict[str, Any]):
-    """应变数据校验后，关联到对应的传感器。
+    """应变数据校验后，关联到对应的传感器安装期。
 
     跨模块链路 #2：应变数据 → 传感器部署
-    通过传感器编号建立关联。
+    有安装引用时挂到具体安装期；只有编号时挂到该编号当前在装期次。
     """
-    sensor_no = entry.get("传感器编号", "")
-    sid = _find_sensor_id(sensor_no)
-    if sid > 0:
-        store.add_cross_ref("strain_data", entry["id"], "sensor_deploy", sid, "data_to_sensor")
+    _sensor_ref("strain_data", entry, "data_to_sensor")
 
 
 def on_vibration_analyzed(entry: dict[str, Any]):
-    """振动数据频谱分析后，关联到对应的传感器。
+    """振动数据频谱分析后，关联到对应的传感器安装期。
 
     跨模块链路 #3：振动数据 → 传感器部署
     """
-    sensor_no = entry.get("传感器编号", "")
-    sid = _find_sensor_id(sensor_no)
-    if sid > 0:
-        store.add_cross_ref("vibration_data", entry["id"], "sensor_deploy", sid, "data_to_sensor")
+    _sensor_ref("vibration_data", entry, "data_to_sensor")
 
 
 def on_displacement_reviewed(entry: dict[str, Any]):
-    """位移监测核对后，关联到对应的传感器。
+    """位移监测核对后，关联到对应的传感器安装期。
 
     跨模块链路 #4：位移监测 → 传感器部署
+    带 install_code 的本轮读数只挂本轮，不会算到同号旧设备位置上。
     """
-    sensor_no = entry.get("传感器编号", "")
-    sid = _find_sensor_id(sensor_no)
-    if sid > 0:
-        store.add_cross_ref("displacement_data", entry["id"], "sensor_deploy", sid, "data_to_sensor")
+    _sensor_ref("displacement_data", entry, "data_to_sensor")
 
 
 def on_damage_predicted(entry: dict[str, Any]):

@@ -46,6 +46,33 @@ npm run dev
 前端默认监听 `http://127.0.0.1:5173/`，dev server 不会自动打开浏览器，
 需要自己访问。`/api` 由 vite 代理到后端 `http://127.0.0.1:8000`。
 
+## 安装期迁移
+
+传感器编号只标识设备，可以随设备搬迁复用。存量部署编号迁移后，每一轮实际安装是一条
+独立安装期（`install_code`），带自己的期次、当时安装位置和归属：
+
+- 历史采集单保留原传感器编号与采集日期，只通过安装引用挂到当时安装期，不按当前地址反推。
+- 旧端（旧写入接口）已受理的安装确认保留原确认号，同步到待校验清单失败也留在同步留痕里。
+- 新部署确认后把待校验行写入应变清单，确认号归本轮；同请求号重复提交或中断重试只记一次。
+- 时期有歧义的采集单仍为待核，日期只落唯一安装期时才能明确时期继续办理。
+
+后端接口：
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/migrations/installations` | 迁移视图，存量编号 → 安装期引用 |
+| `GET /api/installs` | 安装期总表（含待核采样数） |
+| `GET /api/installs/{install_code}` | 单个安装期视图（旧受理号、采集单、同步留痕、回执） |
+| `GET /api/installs/{install_code}/evidence` | 已实际匹配过的安装证据 |
+| `POST /api/installs/{install_code}/legacy-strain` | 按旧受理号办历史应变核定，出回执 |
+| `POST /api/installs/{install_code}/confirm` | 新一轮安装确认，落入应变待校验清单 |
+| `POST /api/installs/{install_code}/retry-confirm` | 中断后重试，沿用原请求 |
+| `POST /api/installs/{install_code}/displacement` | 为新安装期办理本轮位移读数 |
+| `POST /api/installs/{install_code}/resolve-sample` | 歧义采集单明确时期后继续办理 |
+
+前端进入「安装期迁移」页可查看 SENS-003 两轮安装：旧轮（珠江南侧支座，旧受理号
+`CONF-003-OLD`）与历史应变核定，新轮（黄河大桥北支座）的独立确认与本轮位移回执。
+
 ## 业务模块
 
 | 模块 | 目录 | 业务对象 | 主要字段 |

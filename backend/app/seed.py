@@ -646,3 +646,43 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
         },
     ],
 }
+
+
+# ===== 安装期迁移种子 =====
+# 存量部署按登记号迁移成安装期：一轮安装一条记录，保留独立期次和当时归属。
+# 旧采集单保留原传感器编号与采集日期，靠安装引用挂到安装期，不再按当前地址猜。
+INSTALL_SEED_SENSORS: list[tuple] = [
+    # install_code, sensor_no, install_seq, install_position, start, end, sensor_id, status
+    ("INS-SENS-001-01", "SENS-001", 1, "珠江跨海大桥主跨L/2截面", "2026-03-15", None, 1, "运行中"),
+    ("INS-SENS-002-01", "SENS-002", 1, "珠江跨海大桥南塔塔顶", "2026-03-15", None, 2, "运行中"),
+    # SENS-003 两轮安装：旧轮在珠江南侧，新轮迁到黄河北支座，期次和归属各自独立。
+    ("INS-SENS-003-01", "SENS-003", 1, "珠江跨海大桥南侧支座", "2026-03-16", "2026-08-31", 3, "已拆除"),
+    ("INS-SENS-003-02", "SENS-003", 2, "黄河大桥北支座", "2026-09-01", None, 3, "运行中"),
+    ("INS-SENS-004-01", "SENS-004", 1, "长江公路大桥跨中截面", "2026-04-01", None, 4, "运行中"),
+    ("INS-SENS-005-01", "SENS-005", 1, "长江公路大桥主缆锚固端", "2026-04-01", None, 5, "运行中"),
+    ("INS-SENS-006-01", "SENS-006", 1, "黄河大桥第4跨跨中", "2026-05-10", None, 6, "运行中"),
+    ("INS-SENS-007-01", "SENS-007", 1, "杭州湾跨海大桥桥面", "", None, 7, "待部署"),
+]
+
+# 历史应变采集单：原样保留旧编号和采集日期，安装引用挂到当时安装期。
+INSTALL_SEED_SAMPLES: list[tuple] = [
+    # sample_no, sample_date, install_code, legacy_sensor_no
+    # install_code 为空表示迁移时时期有歧义，采集单仍在待核，不拿当前地址去猜。
+    ("STRA-H-001", "2026-09-01", "INS-SENS-001-01", "SENS-001"),
+    ("STRA-H-002", "2026-09-01", "INS-SENS-001-01", "SENS-001"),
+    ("STRA-H-003", "2026-09-02", "INS-SENS-004-01", "SENS-004"),
+    ("STRA-H-004", "2026-09-02", "INS-SENS-004-01", "SENS-004"),
+    ("STRA-H-005", "2026-09-03", "INS-SENS-001-01", "SENS-001"),
+    # SENS-003 旧安装期（珠江南侧支座）的历史应变
+    ("STRA-H-006", "2026-08-20", "INS-SENS-003-01", "SENS-003"),
+    ("STRA-H-007", "2026-08-28", "INS-SENS-003-01", "SENS-003"),
+    # 只写了 SENS-003 和日期、没有安装引用，迁到黄河北支座后无法判定属于哪一期
+    ("STRA-H-008", "2026-09-04", "", "SENS-003"),
+]
+
+# 旧端（旧写入接口）已经受理过的安装期确认：确认号、当时安装期、当时编号与时间。
+INSTALL_SEED_CONFIRMATIONS: list[tuple] = [
+    # confirmation_no, install_code, sensor_no, confirmed_at, confirmed_by, synced_at
+    ("CONF-003-OLD", "INS-SENS-003-01", "SENS-003", "2026-03-16", "赵敏", None),
+    ("CONF-001-OLD", "INS-SENS-001-01", "SENS-001", "2026-03-15", "赵敏", "2026-03-15"),
+]
